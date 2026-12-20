@@ -1,0 +1,61 @@
+ARG GO_VERSION=1
+ARG REGISTRY=docker.io
+
+######################################################################################
+#
+# Сборка mtproto
+#
+######################################################################################
+FROM ${REGISTRY}/debian:stable AS mtproto_builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+    ca-certificates git build-essential iproute2 libssl-dev util-linux zlib1g-dev
+
+WORKDIR /MTProxy
+
+RUN git clone "https://github.com/TelegramMessenger/MTProxy" . \
+    && make -j"$(nproc)"
+
+
+######################################################################################
+#
+# Сборка tproxy
+#
+######################################################################################
+FROM ${REGISTRY}/golang:${GO_VERSION}-alpine AS tproxy_builder
+
+WORKDIR /tgproxy
+
+RUN apk add git && git clone "https://github.com/telegramdesktop/tproxy-server" . \
+    && go build -trimpath -ldflags='-s -w' -o ./tproxy-server ./cmd/tproxy-server
+
+
+
+######################################################################################
+#
+# Основное приложение
+#
+######################################################################################
+FROM ${REGISTRY}/debian:stable-slim AS app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        qrencode \
+        libssl3t64 \
+        qrencode \
+        zlib1g \
+        lsof \
+        vim \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=mtproto_builder /MTProxy /MTProxy
+COPY --from=tproxy_builder /tgproxy/tproxy-server /usr/local/bin/tproxy-server
+COPY --chmod=755 ./entrypoint.sh /usr/local/bin/entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+

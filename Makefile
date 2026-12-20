@@ -143,6 +143,7 @@ build: check_args print_args ## Build multi-arch image manifest
 		fi \
 	fi
 	@$(CONTAINER_TOOL) manifest rm $(IMAGE_TAGGED) 2>/dev/null ||:
+	@$(CONTAINER_TOOL) rmi -f $(IMAGE_TAGGED) 2>/dev/null ||:
 	@$(CONTAINER_TOOL) manifest create $(IMAGE_TAGGED)
 	@$(CONTAINER_TOOL) $(CONTAINER_BUILD_OPT) \
 		--platform "$(ARCH_PLATFORMS)" \
